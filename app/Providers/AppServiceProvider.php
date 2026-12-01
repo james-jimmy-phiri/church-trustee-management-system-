@@ -6,6 +6,8 @@ use App\Models\Donation;
 use App\Models\Expense;
 use App\Models\FundTransfer;
 use App\Models\InventoryItem;
+use App\Models\Member;
+use App\Models\MemberPledge;
 use App\Models\Offering;
 use App\Models\PledgeCampaign;
 use App\Models\PledgePayment;
@@ -38,11 +40,15 @@ class AppServiceProvider extends ServiceProvider
         Relation::enforceMorphMap([
             'offering' => Offering::class,
             'donation' => Donation::class,
+            'pledge_campaign' => PledgeCampaign::class,
+            'member_pledge' => MemberPledge::class,
             'pledge_payment' => PledgePayment::class,
             'expense' => Expense::class,
             'tithe' => Tithe::class,
             'tithe_expense' => TitheExpense::class,
             'fund_transfer' => FundTransfer::class,
+            'member' => Member::class,
+            'inventory_item' => InventoryItem::class,
             'user' => User::class,
         ]);
 

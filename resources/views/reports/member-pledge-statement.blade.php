@@ -233,7 +233,7 @@
             </tr>
         </thead>
         <tbody>
-            @php $allPayments = $member->pledges->flatMap->payments->whereNull('voided_at')->sortByDesc('paid_on'); @endphp
+            @php $allPayments = $member->pledges->whereNull('voided_at')->flatMap->payments->whereNull('voided_at')->sortByDesc('paid_on'); @endphp
             @forelse ($allPayments as $payment)
                 <tr>
                     <td>{{ $payment->paid_on->format('d M Y') }}</td>

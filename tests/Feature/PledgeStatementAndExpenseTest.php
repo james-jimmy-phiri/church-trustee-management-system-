@@ -69,6 +69,19 @@ class PledgeStatementAndExpenseTest extends TestCase
         $response->assertHeader('content-type', 'application/pdf');
     }
 
+    public function test_super_admin_cannot_download_member_pledge_statement(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+        $this->actingAs($superAdmin);
+
+        $member = Member::query()->create([
+            'name' => 'Grace Phiri',
+        ]);
+
+        $this->get(route('members.pledge-statement', $member))->assertForbidden();
+    }
+
     public function test_maintenance_log_can_link_to_an_expense(): void
     {
         $trustee = User::factory()->create();

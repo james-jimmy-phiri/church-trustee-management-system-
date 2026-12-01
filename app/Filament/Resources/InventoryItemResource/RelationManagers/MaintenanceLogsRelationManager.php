@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\InventoryItemResource\RelationManagers;
 
 use App\Enums\MaintenanceStatus;
+use App\Models\Expense;
 use App\Support\Money;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
@@ -32,6 +33,7 @@ class MaintenanceLogsRelationManager extends RelationManager
             Select::make('expense_id')
                 ->label('Linked Expense Voucher')
                 ->relationship('expense', 'description')
+                ->getOptionLabelFromRecordUsing(fn (Expense $record) => ($record->expense_date?->format('d M Y') ?? '')." — {$record->description} (".Money::format($record->amount).')')
                 ->searchable()
                 ->preload()
                 ->helperText('Optional: link to an existing expense recorded for this repair.'),

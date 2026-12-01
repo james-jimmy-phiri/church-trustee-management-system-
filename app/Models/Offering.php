@@ -31,6 +31,7 @@ class Offering extends Model
         'counted_by',
         'confirmed_by',
         'confirmed_at',
+        'unconfirmed_reminder_sent_at',
         'duplicate_confirmed',
         'created_by',
         'voided_at',
@@ -48,6 +49,7 @@ class Offering extends Model
             'cash_amount' => 'decimal:2',
             'mobile_money_amount' => 'decimal:2',
             'confirmed_at' => 'datetime',
+            'unconfirmed_reminder_sent_at' => 'datetime',
             'duplicate_confirmed' => 'boolean',
             'voided_at' => 'datetime',
         ];
