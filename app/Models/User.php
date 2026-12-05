@@ -22,6 +22,7 @@ class User extends Authenticatable implements FilamentUser
         'name',
         'email',
         'phone',
+        'avatar_path',
         'password',
         'is_active',
         'deactivated_at',
@@ -43,6 +44,11 @@ class User extends Authenticatable implements FilamentUser
             'must_change_password' => 'boolean',
             'deactivated_at' => 'datetime',
         ];
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return $this->avatar_path ? '/storage/'.$this->avatar_path : null;
     }
 
     public function deactivatedByUser(): BelongsTo

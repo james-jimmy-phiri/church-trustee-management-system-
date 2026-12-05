@@ -106,24 +106,6 @@ return new class extends Migration
             $table->index(['service_date', 'type']);
         });
 
-        Schema::create('donations', function (Blueprint $table) {
-            $table->ulid('id')->primary();
-            $table->string('donor_name');
-            $table->string('phone')->nullable();
-            $table->date('received_on');
-            $table->decimal('amount', 15, 2);
-            $table->foreignId('payment_method_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('reference')->nullable();
-            $table->text('description')->nullable();
-            $table->foreignId('fund_id')->constrained()->restrictOnDelete();
-            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('voided_at')->nullable();
-            $table->foreignId('voided_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->string('void_reason')->nullable();
-            $table->timestamps();
-            $table->softDeletes();
-        });
-
         Schema::create('member_pledges', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->foreignUlid('pledge_campaign_id')->constrained()->restrictOnDelete();
@@ -358,7 +340,6 @@ return new class extends Migration
         Schema::dropIfExists('expenses');
         Schema::dropIfExists('pledge_payments');
         Schema::dropIfExists('member_pledges');
-        Schema::dropIfExists('donations');
         Schema::dropIfExists('offerings');
         Schema::dropIfExists('pledge_campaigns');
         Schema::dropIfExists('funds');

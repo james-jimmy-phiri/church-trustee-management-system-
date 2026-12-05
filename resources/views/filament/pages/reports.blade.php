@@ -51,7 +51,7 @@
                                 <td class="py-2 font-medium">{{ $row['fund'] }}</td>
                                 <td>{{ $row['type'] }}</td>
                                 <td class="text-right">{{ \App\Support\Money::format($row['opening']) }}</td>
-                                <td class="text-right text-emerald-600">{{ \App\Support\Money::format($row['income']) }}</td>
+                                <td class="text-right text-blue-600">{{ \App\Support\Money::format($row['income']) }}</td>
                                 <td class="text-right text-rose-600">{{ \App\Support\Money::format($row['expenses']) }}</td>
                                 <td class="text-right">{{ \App\Support\Money::format($row['net_transfers']) }}</td>
                                 <td class="text-right font-semibold">{{ \App\Support\Money::format($row['closing']) }}</td>
@@ -136,7 +136,7 @@
                                 <td>{{ $row['status'] }}</td>
                                 <td class="text-right">{{ \App\Support\Money::format($row['target']) }}</td>
                                 <td class="text-right">{{ \App\Support\Money::format($row['pledged']) }}</td>
-                                <td class="text-right text-emerald-600">{{ \App\Support\Money::format($row['collected']) }}</td>
+                                <td class="text-right text-blue-600">{{ \App\Support\Money::format($row['collected']) }}</td>
                                 <td class="text-right font-semibold">{{ \App\Support\Money::format($row['fund_balance']) }}</td>
                                 <td class="text-right">{{ $row['pct'] }}%</td>
                             </tr>

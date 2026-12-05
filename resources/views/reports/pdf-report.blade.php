@@ -68,23 +68,19 @@
         <h3>Summary by Service / Class</h3>
         <table>
             <thead>
-                <tr><th>Category</th><th class="text-right">Count</th><th class="text-right">Cash</th><th class="text-right">Mobile Money</th><th class="text-right">Total</th></tr>
+                <tr><th>Category</th><th class="text-right">Count</th><th class="text-right">Total</th></tr>
             </thead>
             <tbody>
                 @foreach ($data['by_category'] as $row)
                     <tr>
                         <td>{{ $row['label'] }}</td>
                         <td class="text-right">{{ $row['count'] }}</td>
-                        <td class="text-right">{{ \App\Support\Money::format($row['cash']) }}</td>
-                        <td class="text-right">{{ \App\Support\Money::format($row['mobile_money']) }}</td>
                         <td class="text-right">{{ \App\Support\Money::format($row['total']) }}</td>
                     </tr>
                 @endforeach
                 <tr class="total-row">
                     <td>Total</td>
                     <td class="text-right">{{ $data['totals']['count'] }}</td>
-                    <td class="text-right">{{ \App\Support\Money::format($data['totals']['cash']) }}</td>
-                    <td class="text-right">{{ \App\Support\Money::format($data['totals']['mobile_money']) }}</td>
                     <td class="text-right">{{ \App\Support\Money::format($data['totals']['total']) }}</td>
                 </tr>
             </tbody>

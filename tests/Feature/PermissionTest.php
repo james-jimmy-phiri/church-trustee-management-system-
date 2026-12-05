@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\OfferingResource;
-use App\Filament\Resources\TitheResource;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,9 +23,8 @@ class PermissionTest extends TestCase
         $trustee->assignRole('trustee');
         $this->actingAs($trustee);
 
-        $this->assertFalse(TitheResource::canViewAny());
-        $this->assertTrue(OfferingResource::canViewAny());
-        $this->assertTrue(OfferingResource::canCreate());
+        $this->get('/tithes')->assertForbidden();
+        $this->get('/offerings')->assertOk();
     }
 
     public function test_pastor_can_manage_tithes_and_view_offerings(): void
@@ -36,10 +33,9 @@ class PermissionTest extends TestCase
         $pastor->assignRole('pastor');
         $this->actingAs($pastor);
 
-        $this->assertTrue(TitheResource::canViewAny());
-        $this->assertTrue(TitheResource::canCreate());
-        $this->assertTrue(OfferingResource::canViewAny());
-        $this->assertFalse(OfferingResource::canCreate());
+        $this->get('/tithes')->assertOk();
+        $this->get('/offerings')->assertOk();
+        $this->post('/offerings', [])->assertForbidden();
     }
 
     public function test_deacon_is_read_only_on_offerings(): void
@@ -48,9 +44,9 @@ class PermissionTest extends TestCase
         $deacon->assignRole('deacon');
         $this->actingAs($deacon);
 
-        $this->assertTrue(OfferingResource::canViewAny());
-        $this->assertFalse(OfferingResource::canCreate());
-        $this->assertFalse(TitheResource::canViewAny());
+        $this->get('/offerings')->assertOk();
+        $this->post('/offerings', [])->assertForbidden();
+        $this->get('/tithes')->assertForbidden();
     }
 
     public function test_super_admin_cannot_see_financial_modules(): void
@@ -59,7 +55,9 @@ class PermissionTest extends TestCase
         $admin->assignRole('super_admin');
         $this->actingAs($admin);
 
-        $this->assertFalse(OfferingResource::canViewAny());
-        $this->assertFalse(TitheResource::canViewAny());
+        $this->get('/offerings')->assertForbidden();
+        $this->get('/tithes')->assertForbidden();
+        $this->get('/audit-log')->assertOk();
+        $this->get('/backups')->assertOk();
     }
 }

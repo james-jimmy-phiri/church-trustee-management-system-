@@ -18,6 +18,7 @@ use App\Models\PledgeCampaign;
 use App\Models\Tithe;
 use App\Models\TitheExpense;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class ReportService
@@ -111,8 +112,7 @@ class ReportService
     public function offeringSummary(CarbonInterface $from, CarbonInterface $until): array
     {
         $offerings = Offering::query()
-            ->with(['churchService', 'countedByUser', 'confirmedByUser'])
-            ->whereNull('voided_at')
+            ->with('churchService')
             ->whereDate('service_date', '>=', $from->toDateString())
             ->whereDate('service_date', '<=', $until->toDateString())
             ->orderBy('service_date')
@@ -127,14 +127,12 @@ class ReportService
         })->map(fn (Collection $group, string $label): array => [
             'label' => $label,
             'count' => $group->count(),
-            'cash' => round((float) $group->sum('cash_amount'), 2),
-            'mobile_money' => round((float) $group->sum('mobile_money_amount'), 2),
             'total' => round((float) $group->sum('amount'), 2),
         ])->values();
 
         $byWeek = $offerings->groupBy(fn (Offering $offering) => $offering->service_date->startOfWeek()->format('Y-m-d'))
             ->map(fn (Collection $group, string $weekStart): array => [
-                'week_label' => 'Week of '.\Illuminate\Support\Carbon::parse($weekStart)->format('d M Y'),
+                'week_label' => 'Week of '.Carbon::parse($weekStart)->format('d M Y'),
                 'church_service' => round((float) $group->where('type', OfferingType::ChurchService)->sum('amount'), 2),
                 'sunday_school' => round((float) $group->where('type', OfferingType::SundaySchool)->sum('amount'), 2),
                 'total' => round((float) $group->sum('amount'), 2),
@@ -146,10 +144,9 @@ class ReportService
             'by_week' => $byWeek,
             'totals' => [
                 'count' => $offerings->count(),
-                'cash' => round((float) $offerings->sum('cash_amount'), 2),
-                'mobile_money' => round((float) $offerings->sum('mobile_money_amount'), 2),
+                'church_service' => round((float) $offerings->where('type', OfferingType::ChurchService)->sum('amount'), 2),
+                'sunday_school' => round((float) $offerings->where('type', OfferingType::SundaySchool)->sum('amount'), 2),
                 'total' => round((float) $offerings->sum('amount'), 2),
-                'unconfirmed' => $offerings->whereNull('confirmed_at')->count(),
             ],
         ];
     }
@@ -167,11 +164,18 @@ class ReportService
             ->orderByDesc('opened_on')
             ->get();
 
-        $campaignRows = $campaigns->map(function (PledgeCampaign $campaign): array {
+        $campaignIds = $campaigns->modelKeys();
+        $pledgedTotals = PledgeCampaign::pledgedTotals($campaignIds);
+        $collectedTotals = PledgeCampaign::collectedTotals($campaignIds);
+        $fundBalances = Fund::balanceMap(
+            $campaigns->pluck('fund_id')->filter()->unique()->values()->all()
+        );
+
+        $campaignRows = $campaigns->map(function (PledgeCampaign $campaign) use ($pledgedTotals, $collectedTotals, $fundBalances): array {
             $target = (float) $campaign->target_amount;
-            $pledged = (float) $campaign->totalPledged();
-            $collected = (float) $campaign->totalCollected();
-            $balance = (float) $campaign->fund->balance();
+            $pledged = $pledgedTotals[$campaign->id] ?? 0.0;
+            $collected = $collectedTotals[$campaign->id] ?? 0.0;
+            $balance = $fundBalances[$campaign->fund_id] ?? 0.0;
             $pct = $target > 0 ? round(($collected / $target) * 100, 1) : 0.0;
             $isOverdue = $campaign->status === PledgeCampaignStatus::Open
                 && $campaign->due_on

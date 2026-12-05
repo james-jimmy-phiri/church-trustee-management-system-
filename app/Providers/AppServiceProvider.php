@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\Donation;
 use App\Models\Expense;
 use App\Models\FundTransfer;
 use App\Models\InventoryItem;
@@ -14,7 +13,6 @@ use App\Models\PledgePayment;
 use App\Models\Tithe;
 use App\Models\TitheExpense;
 use App\Models\User;
-use App\Observers\DonationObserver;
 use App\Observers\InventoryItemObserver;
 use App\Observers\OfferingObserver;
 use App\Observers\PledgeCampaignObserver;
@@ -39,7 +37,6 @@ class AppServiceProvider extends ServiceProvider
     {
         Relation::enforceMorphMap([
             'offering' => Offering::class,
-            'donation' => Donation::class,
             'pledge_campaign' => PledgeCampaign::class,
             'member_pledge' => MemberPledge::class,
             'pledge_payment' => PledgePayment::class,
@@ -53,7 +50,6 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Offering::observe(OfferingObserver::class);
-        Donation::observe(DonationObserver::class);
         PledgeCampaign::observe(PledgeCampaignObserver::class);
         PledgePayment::observe(PledgePaymentObserver::class);
         Tithe::observe(TitheObserver::class);

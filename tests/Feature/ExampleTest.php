@@ -6,8 +6,8 @@ use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    public function test_the_home_page_redirects_to_the_admin_panel(): void
+    public function test_the_home_page_redirects_to_the_dashboard(): void
     {
-        $this->get('/')->assertRedirect('/admin');
+        $this->get('/')->assertRedirect('/dashboard');
     }
 }

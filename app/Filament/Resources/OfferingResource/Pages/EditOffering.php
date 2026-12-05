@@ -4,7 +4,6 @@ namespace App\Filament\Resources\OfferingResource\Pages;
 
 use App\Filament\Actions\VoidAction;
 use App\Filament\Resources\OfferingResource;
-use App\Models\Offering;
 use Filament\Resources\Pages\EditRecord;
 
 class EditOffering extends EditRecord

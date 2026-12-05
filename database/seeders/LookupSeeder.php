@@ -48,7 +48,6 @@ class LookupSeeder extends Seeder
         $funds = [
             ['name' => 'General (Church offerings)', 'type' => FundType::General, 'is_restricted' => false],
             ['name' => 'Sunday school', 'type' => FundType::SundaySchool, 'is_restricted' => true],
-            ['name' => 'Well-wisher gifts', 'type' => FundType::Donation, 'is_restricted' => true],
             ['name' => 'Other / restricted', 'type' => FundType::Other, 'is_restricted' => true],
             ['name' => 'Tithing', 'type' => FundType::Tithe, 'is_restricted' => true],
         ];

@@ -9,6 +9,7 @@ use App\Filament\Concerns\AuthorizesResource;
 use App\Filament\Resources\ExpenseResource\Pages;
 use App\Models\Expense;
 use App\Models\Fund;
+use App\Services\ExpenseWorkflowService;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -28,7 +29,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use App\Services\ExpenseWorkflowService;
 use Illuminate\Support\Facades\Auth;
 
 class ExpenseResource extends Resource
@@ -81,9 +81,6 @@ class ExpenseResource extends Resource
                     ->label(function (Get $get) {
                         $fundId = $get('fund_id');
                         $fund = $fundId ? Fund::find($fundId) : null;
-                        if ($fund?->type === FundType::Donation) {
-                            return 'Well-wisher donor name & details';
-                        }
                         if ($fund?->type === FundType::Other) {
                             return 'Specific source / purpose details';
                         }
@@ -97,7 +94,7 @@ class ExpenseResource extends Resource
                         }
                         $fund = Fund::find($fundId);
 
-                        return in_array($fund?->type, [FundType::Donation, FundType::Other], true);
+                        return $fund?->type === FundType::Other;
                     })
                     ->required(function (Get $get) {
                         $fundId = $get('fund_id');
@@ -106,9 +103,9 @@ class ExpenseResource extends Resource
                         }
                         $fund = Fund::find($fundId);
 
-                        return in_array($fund?->type, [FundType::Donation, FundType::Other], true);
+                        return $fund?->type === FundType::Other;
                     })
-                    ->helperText('Required: please specify the well-wisher donor or source details.')
+                    ->helperText('Required: please specify the source or purpose details.')
                     ->columnSpanFull(),
                 TextInput::make('quantity')->numeric()->live(onBlur: true)
                     ->afterStateUpdated(function (Get $get, Set $set): void {
@@ -143,13 +140,9 @@ class ExpenseResource extends Resource
                             return null;
                         }
                         $balance = (float) $fund->balance();
-                        $limit = (float) config('church.expense_approval_limit', 200000);
                         $notes = [];
                         if ($amount > $balance) {
-                            $notes[] = '⚠️ Exceeds fund balance ('.Money::format($balance).'). Requires Pastor Override.';
-                        }
-                        if ($amount >= $limit) {
-                            $notes[] = 'ℹ️ Requires Pastor Approval (limit: '.Money::format($limit).').';
+                            $notes[] = '⚠️ Exceeds fund balance ('.Money::format($balance).'). Will post as an over-balance entry.';
                         }
 
                         return count($notes) ? implode(' | ', $notes) : '✓ Within available balance.';

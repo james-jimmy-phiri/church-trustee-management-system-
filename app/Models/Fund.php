@@ -47,6 +47,48 @@ class Fund extends Model
         return number_format($credits - $debits, 2, '.', '');
     }
 
+    /**
+     * Compute balances for many funds in a single query.
+     *
+     * @param  array<int, string>  $fundIds
+     * @return array<string, float>
+     */
+    public static function balanceMap(array $fundIds): array
+    {
+        if ($fundIds === []) {
+            return [];
+        }
+
+        return FundTransaction::query()
+            ->whereIn('fund_id', $fundIds)
+            ->selectRaw("fund_id, SUM(CASE WHEN direction = 'credit' THEN amount ELSE -amount END) AS balance")
+            ->groupBy('fund_id')
+            ->pluck('balance', 'fund_id')
+            ->map(fn ($balance) => (float) $balance)
+            ->all();
+    }
+
+    /**
+     * Count transactions for many funds in a single query.
+     *
+     * @param  array<int, string>  $fundIds
+     * @return array<string, int>
+     */
+    public static function transactionCounts(array $fundIds): array
+    {
+        if ($fundIds === []) {
+            return [];
+        }
+
+        return FundTransaction::query()
+            ->whereIn('fund_id', $fundIds)
+            ->selectRaw('fund_id, COUNT(*) AS aggregate')
+            ->groupBy('fund_id')
+            ->pluck('aggregate', 'fund_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+    }
+
     public function isTithe(): bool
     {
         return $this->type === FundType::Tithe;

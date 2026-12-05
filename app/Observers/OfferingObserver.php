@@ -17,7 +17,6 @@ class OfferingObserver
     {
         $offering->day_of_week = $offering->service_date?->englishDayOfWeek;
         $offering->created_by ??= Auth::id();
-        $offering->counted_by ??= Auth::id();
 
         if (! $offering->fund_id) {
             $type = $offering->type === OfferingType::SundaySchool

@@ -6,6 +6,7 @@ use App\Enums\FundType;
 use App\Enums\OfferingType;
 use App\Models\Fund;
 use App\Models\Offering;
+use App\Models\Tithe;
 use App\Models\User;
 use App\Services\VoidRecordService;
 use Database\Seeders\LookupSeeder;
@@ -34,8 +35,6 @@ class LedgerTest extends TestCase
             'type' => OfferingType::ChurchService,
             'service_date' => now()->toDateString(),
             'amount' => 15000,
-            'cash_amount' => 10000,
-            'mobile_money_amount' => 5000,
         ]);
 
         $fund = Fund::query()->where('type', FundType::General)->first();
@@ -44,23 +43,22 @@ class LedgerTest extends TestCase
         $this->assertSame(1, $offering->ledgerEntries()->count());
     }
 
-    public function test_voiding_an_offering_reverses_the_ledger(): void
+    public function test_voiding_a_tithe_reverses_the_ledger(): void
     {
-        $trustee = User::factory()->create();
-        $trustee->assignRole('trustee');
-        $this->actingAs($trustee);
+        $pastor = User::factory()->create();
+        $pastor->assignRole('pastor');
+        $this->actingAs($pastor);
 
-        $offering = Offering::query()->create([
-            'type' => OfferingType::ChurchService,
-            'service_date' => now()->toDateString(),
+        $tithe = Tithe::query()->create([
+            'received_on' => now()->toDateString(),
             'amount' => 8000,
         ]);
 
-        app(VoidRecordService::class)->void($offering, 'Typed the wrong total');
+        app(VoidRecordService::class)->void($tithe, 'Duplicate entry');
 
-        $fund = Fund::query()->where('type', FundType::General)->first();
+        $fund = Fund::withoutGlobalScopes()->where('type', FundType::Tithe)->first();
 
         $this->assertSame('0.00', $fund->balance());
-        $this->assertTrue($offering->fresh()->isVoided());
+        $this->assertTrue($tithe->fresh()->isVoided());
     }
 }

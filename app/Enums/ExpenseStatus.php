@@ -18,7 +18,7 @@ enum ExpenseStatus: string implements HasLabel
         return match ($this) {
             self::Draft => 'Draft',
             self::PendingApproval => 'Pending approval',
-            self::PendingOverride => 'Needs pastor override',
+            self::PendingOverride => 'Over fund balance',
             self::Approved => 'Approved',
             self::Rejected => 'Rejected',
             self::Voided => 'Voided',

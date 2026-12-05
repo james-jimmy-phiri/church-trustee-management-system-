@@ -2,7 +2,7 @@
   "name": "Eagles Nest Trustees Management System",
   "short_name": "Eagles Nest",
   "description": "Church fund accounting, offerings, pledges, tithing, and inventory management.",
-  "start_url": "/admin",
+  "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f9fafb",

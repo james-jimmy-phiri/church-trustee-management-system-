@@ -16,22 +16,10 @@ class ExpenseWorkflowService
 
     public function submit(Expense $expense): Expense
     {
-        $limit = (float) config('church.expense_approval_limit');
-        $balance = (float) $expense->fund->balance();
-        $amount = (float) $expense->amount;
+        $expense->requires_override = (float) $expense->amount > (float) $expense->fund->balance();
+        $expense->save();
 
-        $expense->requires_override = $amount > $balance;
-
-        if ($expense->requires_override || $amount >= $limit) {
-            $expense->status = $expense->requires_override
-                ? ExpenseStatus::PendingOverride
-                : ExpenseStatus::PendingApproval;
-            $expense->save();
-
-            return $expense;
-        }
-
-        return $this->approve($expense, Auth::user(), 'Auto-approved below threshold', allowSelf: true);
+        return $this->approve($expense, Auth::user(), 'Auto-approved on recording', allowSelf: true);
     }
 
     public function approve(Expense $expense, ?User $approver, ?string $comment = null, bool $allowSelf = false): Expense
@@ -55,19 +43,15 @@ class ExpenseWorkflowService
                 $expense->expense_date,
                 $expense,
                 $expense->description,
-                (bool) $expense->requires_override && $approver?->can('expenses.approve'),
+                (bool) $expense->requires_override,
             );
         } catch (InsufficientFundBalanceException $e) {
-            if (! $approver?->can('expenses.approve')) {
-                throw $e;
-            }
-
             $this->ledger->debit(
                 $expense->fund,
                 (string) $expense->amount,
                 $expense->expense_date,
                 $expense,
-                $expense->description.' (pastor override)',
+                $expense->description.' (over-balance entry)',
                 true,
             );
         }

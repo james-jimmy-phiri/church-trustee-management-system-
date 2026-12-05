@@ -12,9 +12,15 @@ class PledgePaymentReceiptController extends Controller
     {
         abort_unless(auth()->user()?->can('pledges.view'), 403);
 
-        $payment->load(['memberPledge.member', 'memberPledge.campaign', 'paymentMethod']);
+        $payment->load(['memberPledge.member', 'memberPledge.campaign', 'paymentMethod', 'createdBy']);
 
-        return Pdf::loadView('receipts.pledge-payment', compact('payment'))
+        $logoPath = public_path('assets/images/logo.png');
+        $logo = is_file($logoPath)
+            ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath))
+            : null;
+
+        return Pdf::loadView('receipts.pledge-payment', compact('payment', 'logo'))
+            ->setPaper('a5', 'portrait')
             ->download($payment->receipt_number.'.pdf');
     }
 }

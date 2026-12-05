@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PledgeCampaignResource\RelationManagers;
 
 use App\Filament\Actions\VoidAction;
 use App\Models\MemberPledge;
+use App\Models\PaymentMethod;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -65,7 +66,7 @@ class MemberPledgesRelationManager extends RelationManager
                         TextInput::make('amount')->numeric()->prefix('MWK')->required()->minValue(0.01),
                         Select::make('payment_method_id')
                             ->label('Payment method')
-                            ->options(fn () => \App\Models\PaymentMethod::query()->where('is_active', true)->pluck('name', 'id'))
+                            ->options(fn () => PaymentMethod::query()->where('is_active', true)->pluck('name', 'id'))
                             ->required(),
                         TextInput::make('reference'),
                     ])

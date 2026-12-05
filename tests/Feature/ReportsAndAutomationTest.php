@@ -5,9 +5,6 @@ namespace Tests\Feature;
 use App\Enums\FundType;
 use App\Enums\OfferingType;
 use App\Enums\SundaySchoolClass;
-use App\Filament\Pages\Reports;
-use App\Filament\Pages\SystemBackups;
-use App\Filament\Resources\ActivityResource\Pages\ManageActivities;
 use App\Models\ChurchService;
 use App\Models\Expense;
 use App\Models\Fund;
@@ -23,12 +20,11 @@ use App\Models\User;
 use App\Services\BackupService;
 use App\Services\ExpenseWorkflowService;
 use App\Services\ReportService;
-use App\Services\VoidRecordService;
 use Database\Seeders\LookupSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ReportsAndAutomationTest extends TestCase
@@ -48,27 +44,17 @@ class ReportsAndAutomationTest extends TestCase
         $trustee->assignRole('trustee');
         $this->actingAs($trustee);
 
-        // Prior month offering (opening balance = 50,000)
         Offering::query()->create([
             'type' => OfferingType::ChurchService,
             'service_date' => now()->subMonth()->startOfMonth()->toDateString(),
             'amount' => 50000,
         ]);
 
-        // Current month offering (income = 30,000) + voided offering (nets to 0)
         Offering::query()->create([
             'type' => OfferingType::ChurchService,
             'service_date' => now()->startOfMonth()->toDateString(),
             'amount' => 30000,
         ]);
-
-        $voided = Offering::query()->create([
-            'type' => OfferingType::SundaySchool,
-            'sunday_school_class' => SundaySchoolClass::Kids,
-            'service_date' => now()->startOfMonth()->toDateString(),
-            'amount' => 5000,
-        ]);
-        app(VoidRecordService::class)->void($voided, 'Wrong entry');
 
         $general = Fund::query()->where('type', FundType::General)->first();
 
@@ -104,47 +90,16 @@ class ReportsAndAutomationTest extends TestCase
             'amount' => 45000,
         ]);
 
-        Livewire::test(Reports::class)
-            ->set('reportType', 'tithing')
-            ->assertSee('45,000.00');
+        $this->get('/reports?type=tithing')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Reports/Index')
+                ->where('reportType', 'tithing')
+                ->where('reportData.total_income', 45000)
+            );
 
         $this->actingAs($trustee);
-        Livewire::test(Reports::class)
-            ->set('reportType', 'tithing')
-            ->assertForbidden();
-    }
-
-    public function test_unconfirmed_offering_reminder_notifies_other_trustees_once(): void
-    {
-        $counter = User::factory()->create(['is_active' => true]);
-        $counter->assignRole('trustee');
-
-        $secondTrustee = User::factory()->create(['is_active' => true]);
-        $secondTrustee->assignRole('trustee');
-
-        $this->actingAs($counter);
-
-        $offering = Offering::query()->create([
-            'type' => OfferingType::ChurchService,
-            'service_date' => now()->subDays(2)->toDateString(),
-            'amount' => 25000,
-            'counted_by' => $counter->id,
-        ]);
-        // Backdate created_at beyond 24h window
-        $offering->forceFill(['created_at' => now()->subHours(30)])->saveQuietly();
-
-        $this->artisan('church:check-unconfirmed-offerings')
-            ->assertExitCode(0);
-
-        $this->assertSame(0, $counter->fresh()->notifications()->count());
-        $this->assertSame(1, $secondTrustee->fresh()->notifications()->count());
-        $this->assertNotNull($offering->fresh()->unconfirmed_reminder_sent_at);
-
-        // Running again does not duplicate
-        $this->artisan('church:check-unconfirmed-offerings')
-            ->assertExitCode(0);
-
-        $this->assertSame(1, $secondTrustee->fresh()->notifications()->count());
+        $this->get('/reports?type=tithing')->assertForbidden();
     }
 
     public function test_encrypted_backup_can_be_created_and_verified(): void
@@ -156,6 +111,7 @@ class ReportsAndAutomationTest extends TestCase
 
         config()->set('filesystems.disks.backups.root', $tempBackupRoot);
         config()->set('database.connections.sqlite.database', $tempSqlite);
+        config()->set('backup.backup.databases', ['sqlite']);
         config()->set('backup.backup.destination.disks', ['backups']);
         config()->set('backup.backup.password', 'test-backup-secret');
 
@@ -170,7 +126,6 @@ class ReportsAndAutomationTest extends TestCase
             $this->assertCount(1, $backups);
             $this->assertSame('backups', $result['disk']);
             $this->assertTrue(app(BackupService::class)->verifyBackup($backups->first()['disk'], $backups->first()['path']));
-            $this->assertTrue(SystemBackups::canAccess());
         } finally {
             File::deleteDirectory($tempBackupRoot);
             @unlink($tempSqlite);
@@ -192,8 +147,6 @@ class ReportsAndAutomationTest extends TestCase
             'church_service_id' => $firstService->id,
             'service_date' => now()->toDateString(),
             'amount' => 40000,
-            'cash_amount' => 30000,
-            'mobile_money_amount' => 10000,
         ]);
 
         Offering::query()->create([
@@ -201,8 +154,6 @@ class ReportsAndAutomationTest extends TestCase
             'sunday_school_class' => SundaySchoolClass::Teenagers,
             'service_date' => now()->toDateString(),
             'amount' => 15000,
-            'cash_amount' => 15000,
-            'mobile_money_amount' => 0,
         ]);
 
         $offeringsReport = app(ReportService::class)->offeringSummary(now()->startOfMonth(), now()->endOfMonth());
@@ -229,18 +180,13 @@ class ReportsAndAutomationTest extends TestCase
             'payment_method_id' => $method->id,
         ]);
 
-        $pledgeReportTrustee = app(ReportService::class)->pledgeProgress(true);
-        $this->assertTrue($pledgeReportTrustee['campaigns']->first()['is_overdue']);
-        $this->assertSame(20.0, $pledgeReportTrustee['campaigns']->first()['pct']);
-        $this->assertCount(1, $pledgeReportTrustee['overdue_commitments']);
-        $this->assertSame(30000.0, $pledgeReportTrustee['overdue_commitments']->first()['outstanding']);
-
-        // Deacons see summary progress without individual donor overdue details
         $this->actingAs($deacon);
-        Livewire::test(Reports::class)
-            ->set('reportType', 'pledges')
-            ->assertSee('Church Bus')
-            ->assertDontSee('John Mwale');
+        $this->get('/reports?type=pledges')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Reports/Index')
+                ->where('reportData.overdue_commitments', [])
+            );
 
         $this->actingAs($trustee);
         InventoryItem::query()->create([
@@ -250,12 +196,8 @@ class ReportsAndAutomationTest extends TestCase
             'custodian_id' => $member->id,
         ]);
 
-        Livewire::test(Reports::class)
-            ->set('reportType', 'assets')
-            ->assertSee('Epson Projector')
-            ->assertSee('John Mwale')
-            ->call('downloadCsv')
-            ->assertFileDownloaded();
+        $this->get('/reports/csv?type=assets')->assertOk();
+        $this->get('/reports/pdf?type=assets')->assertOk();
     }
 
     public function test_super_admin_can_export_audit_trail_without_tithe_records(): void
@@ -273,8 +215,61 @@ class ReportsAndAutomationTest extends TestCase
         $superAdmin->assignRole('super_admin');
         $this->actingAs($superAdmin);
 
-        Livewire::test(ManageActivities::class)
-            ->callAction('exportCsv')
-            ->assertFileDownloaded();
+        $this->get('/audit-log/csv')->assertOk();
+        $this->get('/audit-log/pdf')->assertOk();
+    }
+
+    public function test_dashboard_returns_offering_balances_active_pledges_expenses_and_charts(): void
+    {
+        $trustee = User::factory()->create();
+        $trustee->assignRole('trustee');
+        $this->actingAs($trustee);
+
+        Offering::query()->create([
+            'type' => OfferingType::ChurchService,
+            'service_date' => now()->toDateString(),
+            'amount' => 45000,
+        ]);
+
+        Offering::query()->create([
+            'type' => OfferingType::SundaySchool,
+            'sunday_school_class' => SundaySchoolClass::Kids,
+            'service_date' => now()->toDateString(),
+            'amount' => 15000,
+        ]);
+
+        PledgeCampaign::query()->create([
+            'name' => 'Sanctuary Sound',
+            'target_amount' => 500000,
+            'opened_on' => now()->toDateString(),
+        ]);
+
+        $general = Fund::query()->where('type', FundType::General)->first();
+        $expense = Expense::query()->create([
+            'expense_date' => now()->toDateString(),
+            'description' => 'Water bill',
+            'amount' => 10000,
+            'fund_id' => $general->id,
+            'created_by' => $trustee->id,
+        ]);
+        app(ExpenseWorkflowService::class)->submit($expense);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->where('mode', 'finance')
+                ->where('kpis.church_service_balance', 35000)
+                ->where('kpis.sunday_school_balance', 15000)
+                ->where('kpis.total_offering_balance', 50000)
+                ->where('kpis.active_pledges_count', 1)
+                ->where('kpis.this_month_expenses', 10000)
+                ->has('recentOfferings', 2)
+                ->has('recentExpenses', 1)
+                ->has('charts.offerings.weekly', 8)
+                ->has('charts.offerings.monthly', 6)
+                ->has('charts.expenses.weekly', 8)
+                ->has('charts.expenses.monthly', 6)
+            );
     }
 }

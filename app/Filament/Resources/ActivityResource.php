@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\ActivityResource\Pages;
+use App\Models\Tithe;
+use App\Models\TitheExpense;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -42,7 +44,7 @@ class ActivityResource extends Resource
                 if (! auth()->user()?->can('tithes.view')) {
                     $query->where(function ($inner) {
                         $inner->whereNull('subject_type')
-                            ->orWhereNotIn('subject_type', ['tithe', 'tithe_expense', \App\Models\Tithe::class, \App\Models\TitheExpense::class]);
+                            ->orWhereNotIn('subject_type', ['tithe', 'tithe_expense', Tithe::class, TitheExpense::class]);
                     });
                 }
             })

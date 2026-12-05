@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -57,7 +58,7 @@ class PledgeCampaign extends Model
         return $this->hasMany(MemberPledge::class);
     }
 
-    public function payments(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    public function payments(): HasManyThrough
     {
         return $this->hasManyThrough(PledgePayment::class, MemberPledge::class);
     }
@@ -81,8 +82,54 @@ class PledgeCampaign extends Model
         return $this->status === PledgeCampaignStatus::Open
             && $this->due_on
             && $this->due_on->isPast()
-            && (float) $this->fund->balance() > 0 === false
-            && (float) $this->totalPledged() > (float) $this->totalCollected();
+            && (float) $this->totalCollected() < (float) $this->target_amount;
+    }
+
+    /**
+     * Total pledged amounts for many campaigns in a single query.
+     *
+     * @param  array<int, string>  $campaignIds
+     * @return array<string, float>
+     */
+    public static function pledgedTotals(array $campaignIds): array
+    {
+        if ($campaignIds === []) {
+            return [];
+        }
+
+        return MemberPledge::query()
+            ->whereIn('pledge_campaign_id', $campaignIds)
+            ->whereNull('voided_at')
+            ->selectRaw('pledge_campaign_id, SUM(pledged_amount) AS total')
+            ->groupBy('pledge_campaign_id')
+            ->pluck('total', 'pledge_campaign_id')
+            ->map(fn ($total) => (float) $total)
+            ->all();
+    }
+
+    /**
+     * Total collected payment amounts for many campaigns in a single query.
+     *
+     * @param  array<int, string>  $campaignIds
+     * @return array<string, float>
+     */
+    public static function collectedTotals(array $campaignIds): array
+    {
+        if ($campaignIds === []) {
+            return [];
+        }
+
+        return PledgePayment::query()
+            ->join('member_pledges', 'pledge_payments.member_pledge_id', '=', 'member_pledges.id')
+            ->whereIn('member_pledges.pledge_campaign_id', $campaignIds)
+            ->whereNull('pledge_payments.voided_at')
+            ->whereNull('member_pledges.voided_at')
+            ->whereNull('member_pledges.deleted_at')
+            ->selectRaw('member_pledges.pledge_campaign_id AS campaign_id, SUM(pledge_payments.amount) AS total')
+            ->groupBy('member_pledges.pledge_campaign_id')
+            ->pluck('total', 'campaign_id')
+            ->map(fn ($total) => (float) $total)
+            ->all();
     }
 
     public function getActivitylogOptions(): LogOptions

@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RolePermissionSeeder::class,
             LookupSeeder::class,
             UserSeeder::class,
+            SampleDataSeeder::class,
         ]);
     }
 }
